@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PriceScope · 商超价格对比</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: rgba(255,255,255,0.72);
+      --surface-solid: #ffffff;
+      --border: rgba(0,0,0,0.06);
+      --border-strong: rgba(0,0,0,0.1);
+      --text-primary: #1d1d1f;
+      --text-secondary: #6e6e73;
+      --text-tertiary: #86868b;
+      --accent: #0071e3;
+      --accent-hover: #0077ed;
+      --green: #34c759;
+      --red: #ff3b30;
+      --orange: #ff9500;
+      --purple: #af52de;
+      --teal: #5ac8fa;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 20px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
+      --shadow-lg: 0 8px 40px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.04);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text-primary); -webkit-font-smoothing: antialiased; min-height: 100vh; }
+    [v-cloak] { display: none; }
+
+    /* Header */
+    .header { position: sticky; top: 0; z-index: 100; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); background: rgba(245,245,247,0.8); border-bottom: 0.5px solid var(--border); }
+    .header-inner { max-width: 980px; margin: 0 auto; padding: 16px 24px 0; }
+    .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #0071e3, #5ac8fa); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 15px; }
+    .logo-text { font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+    .logo-sub { font-size: 12px; color: var(--text-tertiary); font-weight: 400; margin-left: 4px; }
+    .header-actions { display: flex; gap: 8px; }
+
+    /* Segmented Control */
+    .seg-ctrl { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 0; }
+    .seg-ctrl::-webkit-scrollbar { display: none; }
+    .seg-btn { padding: 10px 20px; font-size: 13px; font-weight: 500; color: var(--text-secondary); border: none; background: none; cursor: pointer; white-space: nowrap; position: relative; transition: color 0.3s; letter-spacing: -0.01em; }
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn.active { color: var(--accent); }
+    .seg-btn.active::after { content: ''; position: absolute; bottom: 0; left: 20px; right: 20px; height: 2px; background: var(--accent); border-radius: 1px; }
+
+    /* Main */
+    .main { max-width: 980px; margin: 0 auto; padding: 28px 24px 80px; }
+
+    /* Cards */
+    .card { background: var(--surface-solid); border-radius: var(--radius-lg); border: 0.5px solid var(--border); box-shadow: var(--shadow-sm); padding: 24px; transition: box-shadow 0.3s; }
+    .card:hover { box-shadow: var(--shadow-md); }
+    .card-title { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 16px; }
+    .card-subtitle { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+
+    /* Stat Cards */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+    @media (max-width: 640px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card { background: var(--surface-solid); border-radius: var(--radius-md); border: 0.5px solid var(--border); box-shadow: var(--shadow-sm); padding: 20px; text-align: center; }
+    .stat-value { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+    .stat-label { font-size: 12px; color: var(--text-tertiary); margin-top: 6px; font-weight: 500; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 18px; border-radius: 980px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; border: none; font-family: var(--font); letter-spacing: -0.01em; }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: var(--accent-hover); transform: scale(1.02); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-ghost { background: rgba(0,0,0,0.04); color: var(--text-primary); }
+    .btn-ghost:hover { background: rgba(0,0,0,0.08); }
+    .btn-outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+    .btn-outline:hover { background: rgba(0,113,227,0.06); }
+    .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
+    .btn-danger:hover { background: rgba(255,59,48,0.06); }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+    .btn-icon { width: 34px; height: 34px; padding: 0; border-radius: 50%; background: rgba(0,0,0,0.04); }
+    .btn-icon:hover { background: rgba(0,0,0,0.08); }
+
+    /* Inputs */
+    .field { margin-bottom: 16px; }
+    .field-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.02em; }
+    .input { width: 100%; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 15px; font-family: var(--font); background: var(--surface-solid); outline: none; transition: border-color 0.2s, box-shadow 0.2s; color: var(--text-primary); }
+    .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,113,227,0.12); }
+    .input::placeholder { color: var(--text-tertiary); }
+    select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%2386868b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+    textarea.input { resize: vertical; min-height: 100px; }
+
+    /* Form Grid */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-full { grid-column: 1 / -1; }
+
+    /* Badges */
+    .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 980px; font-size: 11px; font-weight: 600; letter-spacing: 0.01em; }
+    .badge-green { background: rgba(52,199,89,0.12); color: #248a3d; }
+    .badge-red { background: rgba(255,59,48,0.1); color: #d70015; }
+    .badge-blue { background: rgba(0,113,227,0.1); color: #0040dd; }
+    .badge-gray { background: rgba(0,0,0,0.05); color: var(--text-secondary); }
+    .badge-orange { background: rgba(255,149,0,0.12); color: #c93400; }
+    .badge-purple { background: rgba(175,82,222,0.1); color: #8944ab; }
+
+    /* Price Highlights */
+    .price-best { background: rgba(52,199,89,0.1); color: #248a3d; font-weight: 700; border-radius: 6px; padding: 3px 8px; }
+    .price-worst { background: rgba(255,59,48,0.08); color: #d70015; border-radius: 6px; padding: 3px 8px; }
+
+    /* List Items */
+    .list-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: var(--radius-sm); transition: background 0.2s; cursor: default; }
+    .list-item:hover { background: rgba(0,0,0,0.02); }
+    .list-item + .list-item { border-top: 0.5px solid var(--border); }
+
+    /* Store Dot */
+    .store-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; flex-shrink: 0; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 0 -24px; padding: 0 24px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 12px; border-bottom: 0.5px solid var(--border); }
+    thead th.center { text-align: center; }
+    tbody td { padding: 12px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(0,0,0,0.015); }
+    td.center { text-align: center; }
+
+    /* Progress */
+    .progress-track { height: 6px; border-radius: 3px; background: rgba(0,0,0,0.06); overflow: hidden; }
+    .progress-bar { height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+
+    /* Modal */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 200; animation: fadeIn 0.2s; }
+    .modal { background: var(--surface-solid); border-radius: var(--radius-xl); padding: 28px; max-width: 440px; width: 92%; max-height: 80vh; overflow-y: auto; box-shadow: var(--shadow-lg); animation: modalUp 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    .modal-title { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .modal-desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5; }
+
+    /* Toast */
+    .toast-wrap { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 300; }
+    .toast { padding: 10px 20px; border-radius: 980px; font-size: 14px; font-weight: 500; box-shadow: var(--shadow-lg); animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+    .toast-success { background: rgba(52,199,89,0.9); color: white; }
+    .toast-error { background: rgba(255,59,48,0.9); color: white; }
+    .toast-info { background: rgba(0,0,0,0.75); color: white; }
+
+    /* Animations */
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes modalUp { from { opacity: 0; transform: translateY(20px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes viewIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .view-enter { animation: viewIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+
+    /* Empty State */
+    .empty { text-align: center; padding: 48px 24px; color: var(--text-tertiary); }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+    .empty-text { font-size: 15px; font-weight: 500; }
+    .empty-hint { font-size: 13px; margin-top: 6px; }
+
+    /* Misc */
+    .divider { height: 0.5px; background: var(--border); margin: 16px 0; }
+    .tag-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .expand-arrow { font-size: 16px; color: var(--text-tertiary); transition: transform 0.3s; }
+    .expand-arrow.open { transform: rotate(90deg); }
+    .clickable { cursor: pointer; }
+    .text-mono { font-variant-numeric: tabular-nums; }
+    .search-wrap { position: relative; }
+    .search-wrap::before { content: ''; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; background-image: url("data:image/svg+xml,%3Csvg width='14' height='14' viewBox='0 0 14 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='6' cy='6' r='4.5' stroke='%2386868b' stroke-width='1.5'/%3E%3Cpath d='M9.5 9.5L13 13' stroke='%2386868b' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: contain; }
+    .search-wrap .input { padding-left: 34px; }
+
+    /* Store Manager */
+    .store-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 980px; background: rgba(0,0,0,0.04); font-size: 13px; font-weight: 500; transition: all 0.2s; }
+    .store-chip:hover { background: rgba(0,0,0,0.08); }
+    .store-chip .remove { width: 16px; height: 16px; border-radius: 50%; background: rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; font-size: 10px; cursor: pointer; color: var(--text-tertiary); transition: all 0.2s; }
+    .store-chip .remove:hover { background: var(--red); color: white; }
+
+    /* Entry mode tabs */
+    .mode-tabs { display: flex; gap: 0; background: rgba(0,0,0,0.04); border-radius: var(--radius-sm); padding: 2px; margin-bottom: 24px; width: fit-content; }
+    .mode-tab { padding: 6px 16px; font-size: 13px; font-weight: 500; border: none; background: none; cursor: pointer; border-radius: 8px; color: var(--text-secondary); transition: all 0.2s; font-family: var(--font); }
+    .mode-tab.active { background: var(--surface-solid); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    /* Suggestion dropdown */
+    .suggestion-list { position: absolute; z-index: 10; background: var(--surface-solid); border: 0.5px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); margin-top: 4px; width: 100%; max-height: 160px; overflow-y: auto; }
+    .suggestion-item { padding: 8px 14px; cursor: pointer; font-size: 14px; transition: background 0.15s; }
+    .suggestion-item:hover { background: rgba(0,113,227,0.06); }
+    .suggestion-item + .suggestion-item { border-top: 0.5px solid var(--border); }
+
+    /* Upload zone */
+    .upload-zone { border: 2px dashed rgba(0,0,0,0.12); border-radius: var(--radius-lg); padding: 40px; text-align: center; transition: all 0.3s; cursor: pointer; }
+    .upload-zone:hover { border-color: var(--accent); background: rgba(0,113,227,0.02); }
+    .upload-icon { font-size: 36px; opacity: 0.3; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- Toast -->
+  <div class="toast-wrap" v-if="toast.show">
+    <div class="toast" :class="'toast-' + toast.type">{{ toast.message }}</div>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="logo">
+          <div class="logo-icon">P</div>
+          <div>
+            <span class="logo-text">PriceScope</span>
+            <span class="logo-sub">郑州商超价格对比</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn-icon" @click="showStoreManager = true" title="管理超市">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M9 1v2M9 15v2M1 9h2M15 9h2M3.3 3.3l1.4 1.4M13.3 13.3l1.4 1.4M3.3 14.7l1.4-1.4M13.3 4.7l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+          <button class="btn-icon" @click="exportData" title="导出">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2v9M5 7l4 4 4-4M3 14h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <label class="btn-icon" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center" title="导入">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 11V2M5 7l4-4 4 4M3 14h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <input type="file" accept=".json" class="hidden" style="display:none" @change="importData">
+          </label>
+        </div>
+      </div>
+      <nav class="seg-ctrl">
+        <button v-for="tab in tabs" :key="tab.key" class="seg-btn" :class="{active: currentTab === tab.key}" @click="currentTab = tab.key">
+          {{ tab.label }}
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ========== 概览 ========== -->
+    <section v-if="currentTab === 'dashboard'" class="view-enter">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--accent)">{{ products.length }}</div>
+          <div class="stat-label">商品</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--green)">{{ storeList.length }}</div>
+          <div class="stat-label">超市</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--purple)">{{ totalRecords }}</div>
+          <div class="stat-label">价格记录</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--orange)">{{ categoryList.length }}</div>
+          <div class="stat-label">品类</div>
+        </div>
+      </div>
+
+      <!-- 最优价格 -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title">最优价格</div>
+        <div v-if="bestPrices.length === 0" class="empty"><div class="empty-icon">🏷</div><div class="empty-text">录入数据后这里会展示各商品最低价</div></div>
+        <div v-else>
+          <div v-for="bp in bestPrices" :key="bp.product.id" class="list-item" style="margin:0 -16px; padding: 10px 16px;">
+            <div>
+              <div style="font-weight:600;font-size:15px">{{ bp.product.name }}</div>
+              <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px">{{ bp.product.unit }}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <span class="badge badge-green">{{ bp.best.store }}</span>
+              <span style="font-weight:700;font-size:17px;color:var(--green)" class="text-mono">¥{{ formatPrice(bp.best.price) }}</span>
+              <span v-if="bp.saving > 0" class="badge badge-red text-mono">省¥{{ formatPrice(bp.saving) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 最近录入 -->
+      <div class="card">
+        <div class="card-title">最近录入</div>
+        <div v-if="recentEntries.length === 0" class="empty"><div class="empty-icon">📝</div><div class="empty-text">还没有数据</div><div class="empty-hint">去「录入」添加第一笔价格</div></div>
+        <div v-else>
+          <div v-for="entry in recentEntries" :key="entry.id" class="list-item" style="margin:0 -16px; padding: 8px 16px;">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="store-dot" :style="{background: getStoreColor(entry.store)}"></span>
+              <span style="font-weight:500;font-size:14px">{{ getProductName(entry.productId) }}</span>
+              <span class="badge badge-gray">{{ entry.store }}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-weight:600" class="text-mono">¥{{ formatPrice(entry.price) }}</span>
+              <span style="font-size:12px;color:var(--text-tertiary)">{{ entry.date }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 录入 ========== -->
+    <section v-if="currentTab === 'entry'" class="view-enter">
+      <div class="mode-tabs">
+        <button class="mode-tab" :class="{active: entryMode === 'manual'}" @click="entryMode = 'manual'">手动录入</button>
+        <button class="mode-tab" :class="{active: entryMode === 'photo'}" @click="entryMode = 'photo'">拍照识别</button>
+        <button class="mode-tab" :class="{active: entryMode === 'csv'}" @click="entryMode = 'csv'">批量导入</button>
+      </div>
+
+      <!-- 手动录入 -->
+      <div v-if="entryMode === 'manual'" class="card">
+        <form @submit.prevent="submitEntry">
+          <div class="form-grid">
+            <div class="field" style="position:relative">
+              <label class="field-label">商品名称</label>
+              <input class="input" v-model="entryForm.name" placeholder="如：蒙牛纯牛奶" required
+                @input="onNameInput" @focus="showSuggestions = true" @blur="hideSuggestionsDelayed">
+              <div v-if="showSuggestions && nameSuggestions.length > 0" class="suggestion-list">
+                <div v-for="s in nameSuggestions" :key="s.id" class="suggestion-item" @mousedown.prevent="selectSuggestion(s)">
+                  {{ s.name }} <span style="color:var(--text-tertiary);font-size:12px">{{ s.category }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label">品类</label>
+              <select v-if="!customCatMode" class="input" v-model="entryForm.category" required @change="onCatSelectChange">
+                <option value="">选择品类</option>
+                <option v-for="cat in allCategories" :key="cat" :value="cat">{{ cat }}</option>
+                <option value="__custom__" style="color:var(--accent)">+ 新增品类…</option>
+              </select>
+              <div v-else style="display:flex;gap:6px">
+                <input class="input" v-model="entryForm.category" placeholder="输入新品类名称" autofocus @keyup.enter="customCatMode = false" style="flex:1">
+                <button type="button" class="btn btn-ghost btn-sm" @click="customCatMode = false" style="white-space:nowrap">返回</button>
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label">超市</label>
+              <select v-if="!customStoreMode" class="input" v-model="entryForm.store" required @change="onStoreSelectChange">
+                <option value="">选择超市</option>
+                <option v-for="s in customStores" :key="s" :value="s">{{ s }}</option>
+                <option value="__custom__" style="color:var(--accent)">+ 新增超市…</option>
+              </select>
+              <div v-else style="display:flex;gap:6px">
+                <input class="input" v-model="entryForm.store" placeholder="输入新超市名称" autofocus @keyup.enter="confirmCustomStore" style="flex:1">
+                <button type="button" class="btn btn-primary btn-sm" @click="confirmCustomStore" style="white-space:nowrap">确认</button>
+                <button type="button" class="btn btn-ghost btn-sm" @click="cancelCustomStore" style="white-space:nowrap">返回</button>
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label">单价（元）</label>
+              <input type="number" step="0.01" min="0" class="input" v-model.number="entryForm.price" placeholder="0.00" required>
+            </div>
+            <div class="field">
+              <label class="field-label">规格/单位</label>
+              <input class="input" v-model="entryForm.unit" placeholder="如 250ml、500g">
+            </div>
+            <div class="field">
+              <label class="field-label">购买日期</label>
+              <input type="date" class="input" v-model="entryForm.date">
+            </div>
+            <div class="field form-full">
+              <label class="field-label">备注</label>
+              <input class="input" v-model="entryForm.notes" placeholder="促销、会员价等（可选）">
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:8px">
+            <button type="submit" class="btn btn-primary">录入价格</button>
+            <button type="button" class="btn btn-ghost" @click="resetEntryForm">重置</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 拍照识别 -->
+      <div v-if="entryMode === 'photo'" class="card">
+        <div class="card-title">拍照识别小票</div>
+        <div class="upload-zone" @click="$refs.photoInput.click()">
+          <input type="file" accept="image/*" capture="environment" ref="photoInput" style="display:none" @change="handlePhoto">
+          <div v-if="!ocrResult">
+            <div class="upload-icon">📷</div>
+            <div style="font-size:15px;font-weight:500;color:var(--text-secondary)">点击上传购物小票照片</div>
+            <div style="font-size:13px;color:var(--text-tertiary);margin-top:6px">系统将自动识别文字内容</div>
+          </div>
+          <div v-else-if="ocrResult.loading" style="padding:20px 0">
+            <div style="font-size:15px;font-weight:500;color:var(--accent);margin-bottom:12px">正在识别中...</div>
+            <div class="progress-track" style="width:200px;margin:0 auto"><div class="progress-bar" style="background:var(--accent)" :style="{width: ocrResult.progress + '%'}"></div></div>
+          </div>
+          <div v-else-if="ocrResult.text" style="text-align:left">
+            <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px">识别结果</div>
+            <pre style="font-size:13px;background:rgba(0,0,0,0.03);padding:14px;border-radius:10px;max-height:200px;overflow-y:auto;white-space:pre-wrap;font-family:var(--font)">{{ ocrResult.text }}</pre>
+            <div style="margin-top:14px;display:flex;gap:8px">
+              <button class="btn btn-primary" @click="entryMode = 'manual'; ocrResult = null">逐项录入</button>
+              <button class="btn btn-ghost" @click="ocrResult = null">重新上传</button>
+            </div>
+          </div>
+          <div v-else-if="ocrResult.error" style="color:var(--red)">{{ ocrResult.error }}</div>
+        </div>
+      </div>
+
+      <!-- 批量导入 -->
+      <div v-if="entryMode === 'csv'" class="card">
+        <div class="card-title">批量导入</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px">
+          格式：<code style="background:rgba(0,0,0,0.05);padding:2px 6px;border-radius:4px;font-size:12px">商品名称,品类,超市,单价,规格,日期</code>
+        </p>
+        <textarea class="input" v-model="csvInput" rows="6" style="font-family:'SF Mono',SFMono-Regular,Menlo,monospace;font-size:13px"
+          placeholder="蒙牛纯牛奶,乳制品,胖东来,49.9,250ml*24,2026-06-20&#10;金龙鱼调和油,粮油,华豫佰佳,27.5,1.8L,2026-06-20"></textarea>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn btn-primary" @click="importCsv">解析预览</button>
+          <button class="btn btn-ghost" @click="csvInput = ''">清空</button>
+        </div>
+        <div v-if="csvPreview.length > 0" style="margin-top:20px">
+          <div style="font-size:14px;font-weight:600;margin-bottom:10px">预览 {{ csvPreview.length }} 条</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th v-for="h in ['商品','品类','超市','单价','规格','日期']" :key="h">{{ h }}</th></tr></thead>
+              <tbody>
+                <tr v-for="(row, i) in csvPreview" :key="i">
+                  <td>{{ row.name }}</td><td>{{ row.category }}</td><td>{{ row.store }}</td>
+                  <td class="text-mono">¥{{ formatPrice(row.price) }}</td><td>{{ row.unit }}</td><td>{{ row.date }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button class="btn btn-primary" style="margin-top:14px" @click="confirmCsvImport">确认导入 {{ csvPreview.length }} 条</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 商品目录 ========== -->
+    <section v-if="currentTab === 'catalog'" class="view-enter">
+      <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
+        <div class="search-wrap" style="flex:1;min-width:200px">
+          <input class="input" placeholder="搜索商品" v-model="catalogSearch">
+        </div>
+        <select class="input" style="width:auto;min-width:120px" v-model="catalogCategory">
+          <option value="">全部品类</option>
+          <option v-for="cat in categoryList" :key="cat" :value="cat">{{ cat }}</option>
+        </select>
+      </div>
+
+      <div v-if="filteredProducts.length === 0" class="card">
+        <div class="empty"><div class="empty-icon">📦</div><div class="empty-text">{{ products.length === 0 ? '暂无商品' : '没有匹配的商品' }}</div></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div v-for="product in filteredProducts" :key="product.id" class="card" style="padding:20px">
+          <div class="clickable" @click="toggleProduct(product.id)" style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <div style="font-size:16px;font-weight:600;letter-spacing:-0.01em">{{ product.name }}</div>
+              <div style="display:flex;gap:6px;margin-top:6px">
+                <span class="badge badge-blue">{{ product.category }}</span>
+                <span class="badge badge-gray">{{ product.unit }}</span>
+                <span class="badge badge-gray">{{ product.prices.length }}条</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px">
+              <div style="text-align:right">
+                <div style="font-size:11px;color:var(--text-tertiary)">最低</div>
+                <div style="font-size:20px;font-weight:700;color:var(--green)" class="text-mono">¥{{ formatPrice(getProductBestPrice(product)) }}</div>
+              </div>
+              <span class="expand-arrow" :class="{open: expandedProducts.includes(product.id)}">›</span>
+            </div>
+          </div>
+          <div v-if="expandedProducts.includes(product.id)" style="margin-top:16px;padding-top:16px;border-top:0.5px solid var(--border)">
+            <div class="table-wrap" style="margin:0">
+              <table>
+                <thead><tr><th>超市</th><th>单价</th><th>日期</th><th>备注</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="price in product.prices" :key="price.id" :style="isLowestPrice(product, price.price) ? 'background:rgba(52,199,89,0.04)' : ''">
+                    <td>
+                      <span class="store-dot" :style="{background: getStoreColor(price.store)}"></span>{{ price.store }}
+                      <span v-if="isLowestPrice(product, price.price)" class="badge badge-green" style="margin-left:4px">最低</span>
+                    </td>
+                    <td class="text-mono" style="font-weight:600">¥{{ formatPrice(price.price) }}</td>
+                    <td style="color:var(--text-tertiary)">{{ price.date }}</td>
+                    <td style="color:var(--text-tertiary);font-size:12px">{{ price.notes || '—' }}</td>
+                    <td><button class="btn btn-sm btn-danger" @click.stop="deletePrice(product.id, price.id)">删除</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+              <button class="btn btn-sm btn-outline" @click="quickAddPrice(product)">+ 追加价格</button>
+              <button class="btn btn-sm btn-danger" @click="deleteProduct(product.id)">删除商品</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 价格对比 ========== -->
+    <section v-if="currentTab === 'compare'" class="view-enter">
+      <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
+        <div class="search-wrap" style="flex:1;min-width:200px">
+          <input class="input" placeholder="搜索商品" v-model="compareSearch">
+        </div>
+        <select class="input" style="width:auto;min-width:120px" v-model="compareCategory">
+          <option value="">全部品类</option>
+          <option v-for="cat in categoryList" :key="cat" :value="cat">{{ cat }}</option>
+        </select>
+        <select class="input" style="width:auto;min-width:130px" v-model="compareSort">
+          <option value="name">按名称</option>
+          <option value="saving">按节省金额</option>
+          <option value="savingPct">按节省比例</option>
+        </select>
+      </div>
+
+      <div v-if="comparisonData.length === 0" class="card">
+        <div class="empty"><div class="empty-icon">⚖️</div><div class="empty-text">需要同一商品在不同超市的价格才能对比</div></div>
+      </div>
+
+      <div v-else class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap" style="margin:0;padding:0">
+          <table>
+            <thead>
+              <tr>
+                <th style="padding-left:24px">商品</th>
+                <th v-for="store in storeList" :key="store" class="center">
+                  <span class="store-dot" :style="{background: getStoreColor(store)}"></span>{{ store }}
+                </th>
+                <th class="center">最优</th>
+                <th class="center" style="padding-right:24px">价差</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in comparisonData" :key="row.product.id">
+                <td style="padding-left:24px">
+                  <div style="font-weight:600;font-size:14px">{{ row.product.name }}</div>
+                  <div style="font-size:11px;color:var(--text-tertiary)">{{ row.product.unit }}</div>
+                </td>
+                <td v-for="store in storeList" :key="store" class="center">
+                  <span v-if="row.prices[store]"
+                    :class="row.prices[store] === row.minPrice ? 'price-best' : row.prices[store] === row.maxPrice && row.minPrice !== row.maxPrice ? 'price-worst' : ''"
+                    class="text-mono" style="font-size:13px">
+                    ¥{{ formatPrice(row.prices[store]) }}
+                  </span>
+                  <span v-else style="color:var(--text-tertiary)">—</span>
+                </td>
+                <td class="center"><span class="badge badge-green">{{ row.bestStore }}</span></td>
+                <td class="center" style="padding-right:24px">
+                  <span v-if="row.saving > 0" style="color:var(--red);font-weight:600" class="text-mono">¥{{ formatPrice(row.saving) }}</span>
+                  <span v-else style="color:var(--text-tertiary)">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 超市分析 ========== -->
+    <section v-if="currentTab === 'analysis'" class="view-enter">
+      <div v-if="storeList.length === 0" class="card">
+        <div class="empty"><div class="empty-icon">🏪</div><div class="empty-text">暂无数据</div></div>
+      </div>
+      <div v-else>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:24px">
+          <div v-for="store in storeAnalysis" :key="store.name" class="card">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+              <span class="store-dot" :style="{background: getStoreColor(store.name)}"></span>
+              <span style="font-size:17px;font-weight:600;letter-spacing:-0.01em">{{ store.name }}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px">
+              <div><div style="color:var(--text-tertiary);font-size:11px">商品数</div><div style="font-weight:600;font-size:18px">{{ store.productCount }}</div></div>
+              <div><div style="color:var(--text-tertiary);font-size:11px">最低价次数</div><div style="font-weight:600;font-size:18px;color:var(--green)">{{ store.bestCount }}</div></div>
+              <div>
+                <div style="color:var(--text-tertiary);font-size:11px">最低价占比</div>
+                <div style="font-weight:700;font-size:18px" :style="{color: store.bestRatio >= 0.5 ? 'var(--green)' : store.bestRatio >= 0.3 ? 'var(--orange)' : 'var(--red)'}">
+                  {{ Math.round(store.bestRatio * 100) }}%
+                </div>
+              </div>
+              <div><div style="color:var(--text-tertiary);font-size:11px">价格指数</div><div style="font-weight:600;font-size:18px">{{ store.avgIndex }}</div></div>
+            </div>
+            <div class="progress-track" style="margin-top:14px">
+              <div class="progress-bar" :style="{width: (store.bestRatio * 100) + '%', background: store.bestRatio >= 0.5 ? 'var(--green)' : store.bestRatio >= 0.3 ? 'var(--orange)' : 'var(--red)'}"></div>
+            </div>
+            <div v-if="store.bestCategories.length > 0" class="tag-group" style="margin-top:12px">
+              <span v-for="cat in store.bestCategories" :key="cat" class="badge badge-green">{{ cat }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 品类矩阵 -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:20px 24px 0"><div class="card-title" style="margin-bottom:0">品类-超市价格矩阵</div></div>
+          <div class="table-wrap" style="margin:0;padding:0">
+            <table>
+              <thead>
+                <tr>
+                  <th style="padding-left:24px">品类</th>
+                  <th v-for="store in storeList" :key="store" class="center">
+                    <span class="store-dot" :style="{background: getStoreColor(store)}"></span>{{ store }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="cat in categoryList" :key="cat">
+                  <td style="padding-left:24px;font-weight:500">{{ cat }}</td>
+                  <td v-for="store in storeList" :key="store" class="center">
+                    <span v-if="categoryStoreAvg[cat] && categoryStoreAvg[cat][store]"
+                      :class="isCategoryBest(cat, store) ? 'price-best' : isCategoryWorst(cat, store) ? 'price-worst' : ''"
+                      class="text-mono" style="font-size:13px">
+                      ¥{{ formatPrice(categoryStoreAvg[cat][store]) }}
+                    </span>
+                    <span v-else style="color:var(--text-tertiary)">—</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="padding:12px 24px;font-size:11px;color:var(--text-tertiary)">* 各超市在该品类的平均单价，绿色最低，红色最高</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== 超市管理弹窗 ========== -->
+  <div v-if="showStoreManager" class="modal-bg" @click.self="showStoreManager = false">
+    <div class="modal">
+      <div class="modal-title">管理超市</div>
+      <div class="modal-desc">添加或删除你的常去超市</div>
+      <div class="tag-group" style="margin-bottom:20px">
+        <span v-for="s in customStores" :key="s" class="store-chip">
+          <span class="store-dot" :style="{background: getStoreColor(s)}"></span>
+          {{ s }}
+          <span class="remove" @click="removeStore(s)">×</span>
+        </span>
+      </div>
+      <div style="display:flex;gap:8px">
+        <input class="input" v-model="newStoreName" placeholder="输入超市名称" style="flex:1" @keyup.enter="addStore">
+        <button class="btn btn-primary" @click="addStore">添加</button>
+      </div>
+      <div style="margin-top:20px">
+        <button class="btn btn-ghost" style="width:100%" @click="showStoreManager = false">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 重复确认弹窗 ========== -->
+  <div v-if="duplicateModal.show" class="modal-bg" @click.self="duplicateModal.show = false">
+    <div class="modal">
+      <div class="modal-title">发现重复记录</div>
+      <div class="modal-desc">「{{ duplicateModal.productName }}」在「{{ duplicateModal.store }}」已有价格记录</div>
+      <div style="background:rgba(0,0,0,0.03);border-radius:12px;padding:14px;margin-bottom:18px;font-size:13px">
+        <div v-for="p in duplicateModal.existing" :key="p.id" style="display:flex;justify-content:space-between;padding:4px 0">
+          <span class="text-mono">¥{{ formatPrice(p.price) }}</span>
+          <span style="color:var(--text-tertiary)">{{ p.date }} {{ p.notes }}</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-primary" style="width:100%" @click="confirmDuplicate('update')">更新为新价格</button>
+        <button class="btn btn-outline" style="width:100%" @click="confirmDuplicate('add')">追加为新记录</button>
+        <button class="btn btn-ghost" style="width:100%" @click="confirmDuplicate('skip')">跳过</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 快速追加弹窗 ========== -->
+  <div v-if="quickAddModal.show" class="modal-bg" @click.self="quickAddModal.show = false">
+    <div class="modal">
+      <div class="modal-title">追加价格</div>
+      <div class="modal-desc">{{ quickAddModal.product?.name }}</div>
+      <form @submit.prevent="submitQuickAdd">
+        <div class="field">
+          <label class="field-label">超市</label>
+          <select v-if="!qaCustomStore" class="input" v-model="quickAddModal.store" required @change="onQaStoreChange">
+            <option value="">选择超市</option>
+            <option v-for="s in customStores" :key="s" :value="s">{{ s }}</option>
+            <option value="__custom__" style="color:var(--accent)">+ 新增超市…</option>
+          </select>
+          <div v-else style="display:flex;gap:6px">
+            <input class="input" v-model="quickAddModal.store" placeholder="输入新超市名称" autofocus @keyup.enter="confirmQaCustomStore" style="flex:1">
+            <button type="button" class="btn btn-primary btn-sm" @click="confirmQaCustomStore" style="white-space:nowrap">确认</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="qaCustomStore = false; quickAddModal.store = ''" style="white-space:nowrap">返回</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">单价（元）</label>
+          <input type="number" step="0.01" min="0" class="input" v-model.number="quickAddModal.price" required>
+        </div>
+        <div class="field">
+          <label class="field-label">日期</label>
+          <input type="date" class="input" v-model="quickAddModal.date">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button type="submit" class="btn btn-primary" style="flex:1">确认追加</button>
+          <button type="button" class="btn btn-ghost" @click="quickAddModal.show = false">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted, watch } = Vue;
+
+const STORE_COLORS = ['#0071e3','#ff3b30','#34c759','#ff9500','#af52de','#5ac8fa','#ff2d55','#30d158','#ffd60a','#64d2ff','#bf5af2','#ff6482'];
+const CATEGORIES = ['乳制品','粮油','调味品','肉禽蛋','水果','蔬菜','零食','饮料','酒水','日化用品','家居用品','个护用品','母婴用品','冷冻食品','速食','茶冲饮品'];
+const DEFAULT_ZZ_STORES = ['华豫佰佳','鲜风生活','胖东来','山姆','淘小胖','农夫刘','折扣牛'];
+
+createApp({
+  setup() {
+    const products = ref([]);
+    const customStores = ref([...DEFAULT_ZZ_STORES]);
+    const currentTab = ref('dashboard');
+    const tabs = [
+      { key: 'dashboard', label: '概览' },
+      { key: 'entry', label: '录入' },
+      { key: 'catalog', label: '商品' },
+      { key: 'compare', label: '对比' },
+      { key: 'analysis', label: '分析' },
+    ];
+
+    // Toast
+    const toast = ref({ show: false, message: '', type: 'success' });
+    function showToast(message, type = 'success') {
+      toast.value = { show: true, message, type };
+      setTimeout(() => toast.value.show = false, 2200);
+    }
+
+    // Persist
+    function saveData() {
+      localStorage.setItem('pricescope_products', JSON.stringify(products.value));
+      localStorage.setItem('pricescope_stores', JSON.stringify(customStores.value));
+    }
+    function loadData() {
+      try {
+        const raw = localStorage.getItem('pricescope_products');
+        const stores = localStorage.getItem('pricescope_stores');
+        if (stores) customStores.value = JSON.parse(stores);
+        if (raw) {
+          products.value = JSON.parse(raw);
+        } else {
+          loadSampleData();
+        }
+      } catch(e) { loadSampleData(); }
+    }
+    function loadSampleData() {
+      const samples = [
+        { name: '蒙牛纯牛奶', category: '乳制品', unit: '250ml×24', prices: [
+          { store: '胖东来', price: 46.9, date: '2026-06-18' },
+          { store: '华豫佰佳', price: 49.9, date: '2026-06-18' },
+          { store: '鲜风生活', price: 52.8, date: '2026-06-17' },
+          { store: '山姆', price: 55.0, date: '2026-06-16' },
+        ]},
+        { name: '金龙鱼调和油', category: '粮油', unit: '1.8L', prices: [
+          { store: '胖东来', price: 27.5, date: '2026-06-18' },
+          { store: '华豫佰佳', price: 29.9, date: '2026-06-18' },
+          { store: '折扣牛', price: 26.8, date: '2026-06-17' },
+        ]},
+        { name: '海天生抽', category: '调味品', unit: '500ml', prices: [
+          { store: '胖东来', price: 7.9, date: '2026-06-18' },
+          { store: '华豫佰佳', price: 8.9, date: '2026-06-18' },
+          { store: '淘小胖', price: 9.5, date: '2026-06-17' },
+        ]},
+        { name: '农夫山泉', category: '饮料', unit: '550ml×24', prices: [
+          { store: '胖东来', price: 26.5, date: '2026-06-18' },
+          { store: '鲜风生活', price: 28.9, date: '2026-06-18' },
+          { store: '折扣牛', price: 25.0, date: '2026-06-17' },
+          { store: '山姆', price: 30.0, date: '2026-06-16' },
+        ]},
+        { name: '蓝月亮洗衣液', category: '日化用品', unit: '2kg', prices: [
+          { store: '胖东来', price: 32.9, date: '2026-06-18' },
+          { store: '华豫佰佳', price: 35.9, date: '2026-06-18' },
+          { store: '农夫刘', price: 33.5, date: '2026-06-17' },
+        ]},
+        { name: '维达抽纸', category: '家居用品', unit: '24包', prices: [
+          { store: '胖东来', price: 45.9, date: '2026-06-18' },
+          { store: '鲜风生活', price: 49.9, date: '2026-06-18' },
+          { store: '淘小胖', price: 52.0, date: '2026-06-17' },
+          { store: '折扣牛', price: 47.5, date: '2026-06-16' },
+        ]},
+      ];
+      products.value = samples.map(sp => ({
+        id: genId(), name: sp.name, category: sp.category, unit: sp.unit,
+        prices: sp.prices.map(pr => ({ id: genId(), store: pr.store, price: pr.price, date: pr.date, notes: '' })),
+      }));
+      saveData();
+    }
+    watch(products, saveData, { deep: true });
+    watch(customStores, saveData, { deep: true });
+
+    // Helpers
+    const storeColorMap = ref({});
+    function getStoreColor(store) {
+      if (!storeColorMap.value[store]) {
+        const idx = Object.keys(storeColorMap.value).length % STORE_COLORS.length;
+        storeColorMap.value[store] = STORE_COLORS[idx];
+      }
+      return storeColorMap.value[store];
+    }
+    function formatPrice(p) { return Number(p).toFixed(2); }
+    function genId() { return 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8); }
+    function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+    const storeList = computed(() => {
+      const s = new Set();
+      products.value.forEach(p => p.prices.forEach(pr => s.add(pr.store)));
+      return Array.from(s).sort();
+    });
+    const categoryList = computed(() => {
+      const s = new Set();
+      products.value.forEach(p => s.add(p.category));
+      return Array.from(s).sort();
+    });
+    const allCategories = computed(() => {
+      const s = new Set(CATEGORIES);
+      products.value.forEach(p => s.add(p.category));
+      return Array.from(s).sort();
+    });
+    const totalRecords = computed(() => products.value.reduce((sum, p) => sum + p.prices.length, 0));
+    function getProductName(id) { const p = products.value.find(x => x.id === id); return p ? p.name : '未知'; }
+    function getProductBestPrice(product) { return product.prices.length ? Math.min(...product.prices.map(p => p.price)) : 0; }
+    function isLowestPrice(product, price) { return price === getProductBestPrice(product) && product.prices.length > 1; }
+
+    // Dashboard
+    const recentEntries = computed(() => {
+      const entries = [];
+      products.value.forEach(p => p.prices.forEach(pr => entries.push({ ...pr, productId: p.id })));
+      entries.sort((a, b) => b.date.localeCompare(a.date));
+      return entries.slice(0, 10);
+    });
+    const bestPrices = computed(() => {
+      return products.value.filter(p => p.prices.length >= 2).map(p => {
+        const sorted = [...p.prices].sort((a, b) => a.price - b.price);
+        return { product: p, best: sorted[0], worst: sorted[sorted.length - 1], saving: sorted[sorted.length - 1].price - sorted[0].price };
+      }).sort((a, b) => b.saving - a.saving);
+    });
+
+    // Entry
+    const entryMode = ref('manual');
+    const entryForm = ref({ name: '', category: '', store: '', price: null, unit: '', date: todayStr(), notes: '' });
+    const showSuggestions = ref(false);
+    const nameSuggestions = computed(() => {
+      if (!entryForm.value.name) return [];
+      const kw = entryForm.value.name.toLowerCase();
+      return products.value.filter(p => p.name.toLowerCase().includes(kw)).slice(0, 5);
+    });
+    function onNameInput() { showSuggestions.value = true; }
+    function hideSuggestionsDelayed() { setTimeout(() => showSuggestions.value = false, 200); }
+    function selectSuggestion(s) {
+      entryForm.value.name = s.name; entryForm.value.category = s.category; entryForm.value.unit = s.unit;
+      showSuggestions.value = false;
+    }
+    function resetEntryForm() { entryForm.value = { name: '', category: '', store: '', price: null, unit: '', date: todayStr(), notes: '' }; customCatMode.value = false; customStoreMode.value = false; }
+
+    // Custom store/category inline mode
+    const customCatMode = ref(false);
+    const customStoreMode = ref(false);
+    const qaCustomStore = ref(false);
+    function onCatSelectChange(e) { if (e.target.value === '__custom__') { entryForm.value.category = ''; customCatMode.value = true; } }
+    function onStoreSelectChange(e) { if (e.target.value === '__custom__') { entryForm.value.store = ''; customStoreMode.value = true; } }
+    function confirmCustomStore() {
+      const name = entryForm.value.store.trim();
+      if (name && !customStores.value.includes(name)) customStores.value.push(name);
+      customStoreMode.value = false;
+    }
+    function cancelCustomStore() { entryForm.value.store = ''; customStoreMode.value = false; }
+    function onQaStoreChange(e) { if (e.target.value === '__custom__') { quickAddModal.value.store = ''; qaCustomStore.value = true; } }
+    function confirmQaCustomStore() {
+      const name = quickAddModal.value.store.trim();
+      if (name && !customStores.value.includes(name)) customStores.value.push(name);
+      qaCustomStore.value = false;
+    }
+
+    const duplicateModal = ref({ show: false, productName: '', store: '', existing: [] });
+    const pendingEntry = ref(null);
+    function submitEntry() {
+      const f = entryForm.value;
+      if (!f.name || !f.category || !f.store || f.price == null || f.price <= 0) { showToast('请填写完整信息', 'error'); return; }
+      const existing = products.value.find(p => p.name === f.name);
+      if (existing) {
+        const dup = existing.prices.filter(pr => pr.store === f.store);
+        if (dup.length > 0) {
+          pendingEntry.value = { ...f };
+          duplicateModal.value = { show: true, productName: f.name, store: f.store, existing: dup };
+          return;
+        }
+      }
+      addPriceEntry(f); showToast('录入成功'); resetEntryForm();
+    }
+    function confirmDuplicate(action) {
+      const f = pendingEntry.value; if (!f) return;
+      const existing = products.value.find(p => p.name === f.name);
+      if (action === 'update') {
+        const pe = existing.prices.find(pr => pr.store === f.store);
+        if (pe) { pe.price = f.price; pe.date = f.date || todayStr(); pe.notes = f.notes; }
+        showToast('已更新');
+      } else if (action === 'add') { addPriceEntry(f); showToast('已追加'); }
+      else { showToast('已跳过', 'info'); }
+      duplicateModal.value.show = false; pendingEntry.value = null; resetEntryForm();
+    }
+    function addPriceEntry(f) {
+      let product = products.value.find(p => p.name === f.name);
+      if (!product) { product = { id: genId(), name: f.name, category: f.category, unit: f.unit || '', prices: [] }; products.value.push(product); }
+      product.prices.push({ id: genId(), store: f.store, price: Number(f.price), date: f.date || todayStr(), notes: f.notes || '' });
+      // Auto-add store if new
+      if (!customStores.value.includes(f.store)) customStores.value.push(f.store);
+    }
+
+    // OCR
+    const ocrResult = ref(null);
+    async function handlePhoto(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const imageUrl = URL.createObjectURL(file);
+      ocrResult.value = { imageUrl, loading: true, text: '', error: '', progress: 0 };
+      try {
+        if (typeof Tesseract === 'undefined') {
+          await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = resolve; s.onerror = reject; document.head.appendChild(s); });
+        }
+        const result = await Tesseract.recognize(file, 'chi_sim+eng', { logger: m => { if (m.status === 'recognizing text') ocrResult.value.progress = Math.round(m.progress * 100); }});
+        ocrResult.value.text = result.data.text; ocrResult.value.loading = false;
+      } catch (err) { ocrResult.value.error = '识别失败，请手动录入'; ocrResult.value.loading = false; }
+      e.target.value = '';
+    }
+
+    // CSV
+    const csvInput = ref('');
+    const csvPreview = ref([]);
+    function importCsv() {
+      const lines = csvInput.value.trim().split('\n').filter(l => l.trim());
+      const parsed = [];
+      for (const line of lines) {
+        const parts = line.split(',').map(s => s.trim());
+        if (parts.length < 4 || parts[0] === '商品名称' || parts[0] === '商品') continue;
+        const price = parseFloat(parts[3]);
+        if (isNaN(price)) continue;
+        parsed.push({ name: parts[0], category: parts[1] || '其他', store: parts[2] || '未知', price, unit: parts[4] || '', date: parts[5] || todayStr() });
+      }
+      if (parsed.length === 0) { showToast('未解析到有效数据', 'error'); return; }
+      csvPreview.value = parsed;
+    }
+    function confirmCsvImport() {
+      csvPreview.value.forEach(row => addPriceEntry(row));
+      showToast(`导入 ${csvPreview.value.length} 条`); csvPreview.value = []; csvInput.value = '';
+    }
+
+    // Catalog
+    const catalogSearch = ref('');
+    const catalogCategory = ref('');
+    const expandedProducts = ref([]);
+    const filteredProducts = computed(() => {
+      let list = products.value;
+      if (catalogSearch.value) { const kw = catalogSearch.value.toLowerCase(); list = list.filter(p => p.name.toLowerCase().includes(kw)); }
+      if (catalogCategory.value) list = list.filter(p => p.category === catalogCategory.value);
+      return list;
+    });
+    function toggleProduct(id) { const i = expandedProducts.value.indexOf(id); i >= 0 ? expandedProducts.value.splice(i, 1) : expandedProducts.value.push(id); }
+    function deletePrice(pid, prid) {
+      const p = products.value.find(x => x.id === pid);
+      if (p) { p.prices = p.prices.filter(pr => pr.id !== prid); if (!p.prices.length) products.value = products.value.filter(x => x.id !== pid); showToast('已删除'); }
+    }
+    function deleteProduct(pid) { if (confirm('确定删除该商品？')) { products.value = products.value.filter(p => p.id !== pid); expandedProducts.value = expandedProducts.value.filter(id => id !== pid); showToast('已删除'); } }
+
+    const quickAddModal = ref({ show: false, product: null, store: '', price: null, date: todayStr() });
+    function quickAddPrice(product) { quickAddModal.value = { show: true, product, store: '', price: null, date: todayStr() }; }
+    function submitQuickAdd() {
+      const m = quickAddModal.value; if (!m.store || !m.price) return;
+      m.product.prices.push({ id: genId(), store: m.store, price: Number(m.price), date: m.date || todayStr(), notes: '' });
+      quickAddModal.value.show = false; showToast('已追加');
+    }
+
+    // Compare
+    const compareSearch = ref(''); const compareCategory = ref(''); const compareSort = ref('name');
+    const comparisonData = computed(() => {
+      let list = products.value.filter(p => p.prices.length >= 2);
+      if (compareSearch.value) { const kw = compareSearch.value.toLowerCase(); list = list.filter(p => p.name.toLowerCase().includes(kw)); }
+      if (compareCategory.value) list = list.filter(p => p.category === compareCategory.value);
+      return list.map(p => {
+        const pm = {}; p.prices.forEach(pr => { if (!pm[pr.store] || pr.price < pm[pr.store]) pm[pr.store] = pr.price; });
+        const vals = Object.values(pm); const min = Math.min(...vals), max = Math.max(...vals);
+        const bestStore = Object.entries(pm).find(([_, v]) => v === min)?.[0] || '';
+        const saving = max - min, savingPct = max > 0 ? saving / max : 0;
+        return { product: p, prices: pm, minPrice: min, maxPrice: max, bestStore, saving, savingPct };
+      }).sort((a, b) => {
+        if (compareSort.value === 'saving') return b.saving - a.saving;
+        if (compareSort.value === 'savingPct') return b.savingPct - a.savingPct;
+        return a.product.name.localeCompare(b.product.name, 'zh');
+      });
+    });
+
+    // Analysis
+    const storeAnalysis = computed(() => {
+      return storeList.value.map(store => {
+        let productCount = 0, bestCount = 0; const bestCats = new Set();
+        products.value.forEach(p => {
+          const sp = p.prices.filter(pr => pr.store === store);
+          if (sp.length) { productCount++; const min = Math.min(...p.prices.map(pr => pr.price)); if (Math.min(...sp.map(pr => pr.price)) === min && p.prices.length >= 2) { bestCount++; bestCats.add(p.category); } }
+        });
+        let idxSum = 0, idxCount = 0;
+        products.value.forEach(p => {
+          const sp = p.prices.filter(pr => pr.store === store);
+          if (sp.length && p.prices.length >= 2) { const gMin = Math.min(...p.prices.map(pr => pr.price)); if (gMin > 0) { idxSum += Math.min(...sp.map(pr => pr.price)) / gMin; idxCount++; } }
+        });
+        return { name: store, productCount, bestCount, bestRatio: productCount ? bestCount / productCount : 0, avgIndex: idxCount ? (idxSum / idxCount).toFixed(2) : '—', bestCategories: Array.from(bestCats).slice(0, 5) };
+      }).sort((a, b) => b.bestRatio - a.bestRatio);
+    });
+    const categoryStoreAvg = computed(() => {
+      const r = {};
+      categoryList.value.forEach(cat => { r[cat] = {}; storeList.value.forEach(store => {
+        const prices = []; products.value.forEach(p => { if (p.category === cat) p.prices.filter(pr => pr.store === store).forEach(pr => prices.push(pr.price)); });
+        if (prices.length) r[cat][store] = prices.reduce((a, b) => a + b, 0) / prices.length;
+      }); }); return r;
+    });
+    function isCategoryBest(cat, store) { const d = categoryStoreAvg.value[cat]; if (!d || !d[store]) return false; return d[store] === Math.min(...Object.values(d)); }
+    function isCategoryWorst(cat, store) { const d = categoryStoreAvg.value[cat]; if (!d || !d[store]) return false; return d[store] === Math.max(...Object.values(d)); }
+
+    // Store Manager
+    const showStoreManager = ref(false);
+    const newStoreName = ref('');
+    function addStore() {
+      const name = newStoreName.value.trim();
+      if (!name) return;
+      if (customStores.value.includes(name)) { showToast('该超市已存在', 'error'); return; }
+      customStores.value.push(name); newStoreName.value = ''; showToast(`已添加「${name}」`);
+    }
+    function removeStore(name) { customStores.value = customStores.value.filter(s => s !== name); showToast(`已移除「${name}」`); }
+
+    // Import/Export
+    function exportData() {
+      const data = JSON.stringify({ products: products.value, stores: customStores.value }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `pricescope_${todayStr()}.json`; a.click();
+      showToast('已导出');
+    }
+    function importData(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          const items = Array.isArray(data) ? data : data.products;
+          const stores = data.stores;
+          if (stores) stores.forEach(s => { if (!customStores.value.includes(s)) customStores.value.push(s); });
+          if (confirm(`导入 ${items.length} 个商品？合并(确定) / 替换(取消)`)) {
+            items.forEach(newP => {
+              const existing = products.value.find(p => p.name === newP.name);
+              if (existing) newP.prices.forEach(pr => { if (!existing.prices.find(e => e.store === pr.store && e.date === pr.date)) existing.prices.push({ ...pr, id: genId() }); });
+              else products.value.push({ ...newP, id: genId(), prices: newP.prices.map(pr => ({ ...pr, id: genId() })) });
+            });
+          } else { products.value = items; }
+          showToast('导入成功');
+        } catch { showToast('文件格式错误', 'error'); }
+      };
+      reader.readAsText(file); e.target.value = '';
+    }
+
+    onMounted(loadData);
+
+    return {
+      products, customStores, currentTab, tabs, toast, showToast,
+      storeList, categoryList, allCategories, totalRecords,
+      formatPrice, getStoreColor, getProductName, getProductBestPrice, isLowestPrice,
+      recentEntries, bestPrices,
+      entryMode, entryForm, showSuggestions, nameSuggestions, onNameInput, hideSuggestionsDelayed, selectSuggestion, resetEntryForm, submitEntry,
+      customCatMode, customStoreMode, qaCustomStore, onCatSelectChange, onStoreSelectChange, confirmCustomStore, cancelCustomStore, onQaStoreChange, confirmQaCustomStore,
+      duplicateModal, confirmDuplicate,
+      ocrResult, handlePhoto,
+      csvInput, csvPreview, importCsv, confirmCsvImport,
+      catalogSearch, catalogCategory, expandedProducts, filteredProducts, toggleProduct, deletePrice, deleteProduct,
+      quickAddModal, quickAddPrice, submitQuickAdd,
+      compareSearch, compareCategory, compareSort, comparisonData,
+      storeAnalysis, categoryStoreAvg, isCategoryBest, isCategoryWorst,
+      showStoreManager, newStoreName, addStore, removeStore,
+      exportData, importData,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
